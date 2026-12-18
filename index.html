@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checklist avion – détection du roulage</title>
+<meta name="claude:search" content="Page de test qui détecte le début du roulage d’un avion grâce au capteur de mouvement (accéléromètre) du téléphone : elle mesure les vibrations, avec calibrage à l’arrêt et seuils réglables, puis inscrit l’heure dans une checklist avec correction manuelle et mode simulation. Aussi appelée détecteur de mouvement ou de vibration.">
+<style>
+:root{--bg:#E9EDF1;--panel:#FFFFFF;--ink:#101C26;--muted:#55646F;--line:#C5CED6;--accent:#0B5FD6;--on:#FFFFFF;--ok:#0E7A4B;--warn:#A65F00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E161D;--panel:#17232D;--ink:#E6EDF2;--muted:#93A4B1;--line:#2B3C49;--accent:#5AA2FF;--on:#06121F;--ok:#4CC38A;--warn:#F0B24A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E161D;--panel:#17232D;--ink:#E6EDF2;--muted:#93A4B1;--line:#2B3C49;--accent:#5AA2FF;--on:#06121F;--ok:#4CC38A;--warn:#F0B24A;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Barlow Semi Condensed",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:14px}
+h1{font-size:1.6rem;margin:0;line-height:1.15}
+h2{font-size:1.05rem;margin:0 0 10px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted);font-size:.9rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.box{width:30px;height:30px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;flex:none;font-weight:700}
+.done .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.done .box::after{content:"✓"}
+.time{font-size:2.8rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;margin:12px 0}
+.speed{font-size:3.2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.track{position:relative;height:10px;background:var(--line);border-radius:5px;margin:14px 0 30px}
+.fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);border-radius:5px;transition:width .3s}
+.fill.mv{background:var(--warn)}.fill.ok{background:var(--ok)}
+.tick{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);font-style:normal}
+.tick b{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:.75rem;font-weight:400;color:var(--muted);white-space:nowrap}
+button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:4px;font-size:.9rem;color:var(--muted)}
+input[type=number],input[type=time]{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input[type=range]{width:100%}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:1rem}
+.chk input{width:22px;height:22px}
+ul{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums;font-size:.9rem;color:var(--muted);display:grid;gap:4px;white-space:pre-wrap}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Checklist avion</h1>
+    <p class="muted">Page test : l’heure du début de roulage se remplit toute seule, grâce au capteur de mouvement.</p>
+  </div>
+
+  <section class="card" id="item">
+    <div class="row"><span class="box" aria-hidden="true"></span><h2 style="margin:0">Début de roulage</h2></div>
+    <div class="time" id="time" aria-live="polite">--:--:--</div>
+    <div class="row">
+      <label>Corriger l’heure<input type="time" step="1" id="man"></label>
+      <button id="now">Maintenant</button>
+      <button id="clr">Effacer</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Vibrations mesurées</h2>
+    <div class="row" style="align-items:baseline"><span class="speed" id="spd">–</span><span>m/s²</span></div>
+    <div class="track"><div class="fill" id="fill"></div><i class="tick" id="t1"><b>départ</b></i><i class="tick" id="t2"><b>arrêt</b></i></div>
+    <p id="state" aria-live="polite">Surveillance arrêtée</p>
+    <div class="row" style="margin-top:12px"><button class="primary" id="go">Démarrer la surveillance</button><button id="halt" disabled>Arrêter</button></div>
+    <p class="muted" style="margin-top:10px">Le capteur mesure les vibrations, pas la vitesse. Pose le téléphone à plat et fixe sur le plancher ou le tableau de bord. L’heure retenue est celle du début de la série, pas celle de la confirmation.</p>
+  </section>
+
+  <section class="card">
+    <h2>Réglages</h2>
+    <div class="grid">
+      <label>Seuil de départ (m/s²)<input type="number" id="thr" value="0.08" min="0.005" step="any"></label>
+      <label>Seuil d’arrêt (m/s²)<input type="number" id="stop" value="0.04" min="0.002" step="any"></label>
+      <label>Confirmation (secondes)<input type="number" id="dur" value="8" min="1" step="1"></label>
+      <label>Avion à l’arrêt, moteur allumé ?<button id="cal" type="button">Calibrer (6 s)</button></label>
+    </div>
+    <p class="muted" style="margin-top:10px">Le calibrage mesure le bruit de fond à l’arrêt et règle les deux seuils. Si le moteur tourne déjà, fais-le dans cet état, sinon les vibrations du moteur déclencheront une détection.</p>
+  </section>
+
+  <section class="card">
+    <h2>Test sans capteur</h2>
+    <label class="chk"><input type="checkbox" id="simon">Mode simulation (à cocher avant de démarrer)</label>
+    <label style="margin-top:10px">Vibration simulée : <span id="simt">0,00</span> m/s²<input type="range" id="simv" min="0" max="0.4" step="0.01" value="0"></label>
+  </section>
+
+  <section class="card">
+    <h2>Journal</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const S={on:false,sim:null,cand:null,done:null,wake:null,cal:null,g:null,acc:0,n:0,t0:0,got:false};
+const cfg=()=>({thr:+$('thr').value||0.08,stop:+$('stop').value||0.04,dur:+$('dur').value||8});
+const fmt=t=>new Date(t).toLocaleTimeString('fr-FR',{hour12:false});
+const f=v=>v.toFixed(3).replace('.',',');
+function log(m){const l=$('log'),li=document.createElement('li');li.textContent=fmt(Date.now())+'  '+m;l.prepend(li);while(l.children.length>8)l.lastChild.remove();}
+function ticks(){const c=cfg(),m=c.thr*3;$('t1').style.left=Math.min(c.thr/m,1)*100+'%';$('t2').style.left=Math.min(c.stop/m,1)*100+'%';}
+function paint(v,label){
+  $('spd').textContent=v==null?'–':f(v);
+  $('fill').style.width=(v==null?0:Math.min(v/(cfg().thr*3),1)*100)+'%';
+  $('fill').className='fill'+(S.done?' ok':S.cand!=null?' mv':'');
+  $('state').textContent=label;
+}
+function paintTime(){
+  $('time').textContent=S.done?fmt(S.done):'--:--:--';
+  $('item').classList.toggle('done',!!S.done);
+  $('man').value=S.done?fmt(S.done):'';
+}
+function handle(r){
+  const c=cfg(),v=r.v;
+  if(S.cal){
+    S.cal.push(v);paint(v,'Calibrage… '+S.cal.length+' / 6 s');
+    if(S.cal.length>=6){const b=S.cal.reduce((a,x)=>a+x,0)/6;$('thr').value=(b*2+0.03).toFixed(3);$('stop').value=(b*1.5+0.015).toFixed(3);S.cal=null;ticks();log('Calibrage : bruit de fond '+f(b)+' m/s²');}
+    return;
+  }
+  if(!S.done){
+    if(v>=c.thr){
+      if(S.cand==null){S.cand=r.t;log('Vibration ≥ '+f(c.thr)+' : début de série');}
+      if(r.t+1000-S.cand>=c.dur*1000){S.done=S.cand;S.cand=null;paintTime();log('Roulage confirmé, heure retenue '+fmt(S.done));if(navigator.vibrate)navigator.vibrate(200);}
+    }else if(v<c.stop&&S.cand!=null){S.cand=null;log('Vibration retombée : série annulée');}
+  }
+  let l='À l’arrêt';
+  if(S.done)l='Roulage enregistré';
+  else if(S.cand!=null)l='Mouvement détecté, confirmation '+Math.min(Math.round((r.t+1000-S.cand)/1000),c.dur)+' / '+c.dur+' s';
+  else if(v>=c.stop)l='Entre le seuil d’arrêt et le seuil de départ';
+  paint(v,l);
+}
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  S.got=true;
+  const t=Date.now(),m=Math.hypot(a.x,a.y,a.z);
+  if(S.g==null){S.g=m;S.t0=t;}
+  S.g+=0.02*(m-S.g);
+  const d=m-S.g;S.acc+=d*d;S.n++;
+  if(t-S.t0>=1000){handle({t:S.t0,v:Math.sqrt(S.acc/S.n)});S.acc=0;S.n=0;S.t0=t;}
+}
+function run(on){$('go').disabled=on;$('halt').disabled=!on;$('simon').disabled=on;}
+async function start(){
+  if(S.on)return;
+  if($('simon').checked){
+    S.sim=setInterval(()=>handle({t:Date.now()-1000,v:+$('simv').value}),1000);
+    log('Surveillance démarrée (simulation)');
+  }else{
+    if(!('DeviceMotionEvent' in window)){$('state').textContent='Capteur de mouvement indisponible sur cet appareil.';return;}
+    try{
+      if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted'){$('state').textContent='Accès au capteur refusé.';return;}
+    }catch(e){$('state').textContent='Accès au capteur refusé.';return;}
+    S.g=null;S.acc=0;S.n=0;S.got=false;
+    window.addEventListener('devicemotion',onMotion);
+    setTimeout(()=>{if(S.on&&!S.sim&&!S.got)$('state').textContent='Aucune donnée du capteur. Ouvre la page directement dans Chrome ou Samsung Internet, pas dans l’appli Claude.';},3000);
+    log('Surveillance démarrée (capteur)');
+  }
+  S.on=true;run(true);paint(null,'Mesure en cours…');
+  try{S.wake=await navigator.wakeLock.request('screen');}catch(e){}
+}
+function stop(){
+  window.removeEventListener('devicemotion',onMotion);
+  if(S.sim){clearInterval(S.sim);S.sim=null;}
+  if(S.wake){S.wake.release().catch(()=>{});S.wake=null;}
+  S.on=false;S.cand=null;S.cal=null;run(false);
+  paint(null,'Surveillance arrêtée');log('Surveillance arrêtée');
+}
+$('go').onclick=start;
+$('halt').onclick=stop;
+$('cal').onclick=()=>{if(!S.on){$('state').textContent='Démarre d’abord la surveillance, avion à l’arrêt.';return;}S.cal=[];S.cand=null;log('Calibrage lancé');};
+$('man').onchange=e=>{const m=e.target.value.match(/^(\d+):(\d+)(?::(\d+))?$/);if(!m)return;const d=new Date();d.setHours(+m[1],+m[2],+(m[3]||0),0);S.done=d.getTime();S.cand=null;paintTime();log('Heure corrigée à la main');};
+$('now').onclick=()=>{S.done=Date.now();S.cand=null;paintTime();log('Heure saisie : maintenant');};
+$('clr').onclick=()=>{S.done=null;S.cand=null;paintTime();log('Checklist réinitialisée');};
+$('simv').oninput=e=>{$('simt').textContent=(+e.target.value).toFixed(2).replace('.',',');};
+$('thr').oninput=$('stop').oninput=ticks;
+ticks();paintTime();
+</script>
+</body>
+</html>
